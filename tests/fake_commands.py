@@ -42,6 +42,22 @@ class FakeCommands:
             tag = arguments[arguments.index("-t") + 1]
             self.images.add(tag)
             return self._completed(arguments, 0, "")
+        if arguments[:3] == ["docker", "run", "-d"] and "--name" in arguments:
+            if "run" in self.failures:
+                message = self.failures.pop("run")
+                return self._completed(arguments, 1, message)
+            name = arguments[arguments.index("--name") + 1]
+            self.existing.add(name)
+            return self._completed(arguments, 0, "")
+        if arguments[:3] == ["docker", "rm", "-f"]:
+            self.existing.discard(arguments[3])
+            return self._completed(arguments, 0, "")
+        if (
+            "profile" in arguments
+            and "rename" in arguments
+            and "profile-rename" in self.failures
+        ):
+            return self._completed(arguments, 1, self.failures["profile-rename"])
         if self._failed(arguments):
             return self._completed(arguments, 1, self.failures[arguments[1]])
         if arguments[:3] == ["docker", "inspect", "--format"]:

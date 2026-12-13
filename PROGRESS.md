@@ -7,7 +7,7 @@ Specs: [001](specs/001-install-agent.md), [002](specs/002-agent-commands.md), [0
 | Spec | Done |
 | Package (`pyproject.toml`, `ham` entry point) | Done |
 | Install (`HA-<name>` container, profile `<name>`, detached gateway) | Done |
-| Dashboard `--expose` / `ham update` + name default profile (no `profile create`) | Planned |
+| Dashboard `--expose` / `ham update` + name default profile (no `profile create`) | Done |
 | Tests (fake Docker runner) | Done |
 | README reconciliation | Done |
 | Install the `ham` command with uv | Done |

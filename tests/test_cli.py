@@ -31,6 +31,7 @@ def test_cli_help_lists_commands() -> None:
     assert "--version" in result.output
     for command in (
         "create",
+        "update",
         "build-image",
         "list",
         "info",
@@ -132,6 +133,7 @@ def test_info_rows_match_frappe_manager_shape() -> None:
     assert rows["OpsAi Gateway"] == "http://venus-stm:9119"
     assert rows["Dashboard User"] == "alice"
     assert rows["Password"] == "secret"
+    assert rows["Expose"] == "no"
     assert rows["Data"] == "/tmp/stm"
     assert "Browser Gateway" not in rows
     assert "Volume" not in rows
@@ -153,9 +155,11 @@ def test_list_table_includes_gateway_and_path() -> None:
     assert "Status" in text
     assert "FM Site" in text
     assert "OpsAi Gateway" in text
+    assert "Expose" in text
     assert "stm" in text
     assert "Active" in text
     assert "http://venus-stm:9119" in text
+    assert "no" in text
 
 
 def test_create_summary_table(tmp_path: Path) -> None:

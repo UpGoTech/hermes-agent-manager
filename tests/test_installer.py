@@ -43,6 +43,11 @@ def test_install_builds_missing_image_then_runs_gateway(tmp_path: Path, monkeypa
         and "com.docker.compose.project=frappe-agents" in item
         for item in commands.arguments
     )
+    assert any(
+        item[-5:] == ["hermes", "profile", "rename", "default", "my-agent"]
+        for item in commands.arguments
+    )
+    assert not (marker / ".dashboard_expose").exists()
     assert [
         "docker",
         "network",
@@ -207,16 +212,63 @@ def test_reports_each_install_step(tmp_path: Path, monkeypatch) -> None:
         f"Creating {marker.resolve()}",
         "Starting container HA-venus-my-agent",
         "Waiting for HA-venus-my-agent",
-        "Creating profile my-agent in HA-venus-my-agent at /opt/data",
+        "Naming default profile my-agent in HA-venus-my-agent",
         "Seeding OpsAi files in HA-venus-my-agent",
         "Joining network fm__venus_localhost__network",
         "Recording FM site venus.localhost",
     ]
     assert progress.notes == []
+    assert progress.warnings == []
     assert result.dashboard_user == "alice"
     assert result.dashboard_password == "dash-pass"
     assert result.agent.container_name == "HA-venus-my-agent"
     assert result.data_directory == marker.resolve()
+
+
+def test_install_exposes_dashboard_on_all_interfaces(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(
+        "hermes_agent_manager.installer.new_dashboard_password",
+        lambda: "dash-pass",
+    )
+    monkeypatch.setattr("hermes_agent_manager.installer.needs_named_volume", lambda: True)
+    commands = FakeCommands()
+    fm_home = _fm_home(tmp_path, commands)
+    data_root = tmp_path / "frappe-agent"
+    port = 9119 + (__import__("zlib").crc32(b"venus-my-agent") & 0xFFFFFFFF) % 100
+
+    _installer(commands, data_root, fm_home=fm_home).install(
+        "my-agent", "venus.localhost", "alice", expose=True
+    )
+
+    marker = data_root / "venus.localhost" / "my-agent"
+    assert (marker / ".dashboard_expose").read_text() == "1\n"
+    assert any(
+        item[:3] == ["docker", "run", "-d"] and f"0.0.0.0:{port}:9119" in item
+        for item in commands.arguments
+    )
+
+
+def test_install_warns_when_default_profile_rename_fails(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setattr(
+        "hermes_agent_manager.installer.new_dashboard_password",
+        lambda: "dash-pass",
+    )
+    monkeypatch.setattr("hermes_agent_manager.installer.needs_named_volume", lambda: True)
+    progress = RecordingProgress()
+    commands = FakeCommands()
+    commands.failures["profile-rename"] = "rename failed"
+    fm_home = _fm_home(tmp_path, commands)
+    data_root = tmp_path / "frappe-agent"
+    installer = _installer(
+        commands, data_root, progress=progress, attempts=1, fm_home=fm_home
+    )
+
+    result = installer.install("my-agent", "venus.localhost", "alice")
+
+    assert result.agent.container_name == "HA-venus-my-agent"
+    assert any("Could not name default profile" in note for note in progress.warnings)
 
 
 def test_reports_a_container_that_does_not_start(tmp_path: Path, monkeypatch) -> None:
@@ -254,6 +306,7 @@ class RecordingProgress(Progress):
     def __init__(self) -> None:
         self.messages: list[str] = []
         self.notes: list[str] = []
+        self.warnings: list[str] = []
 
     def run(self, message: str, action):
         self.messages.append(message)
@@ -261,6 +314,9 @@ class RecordingProgress(Progress):
 
     def done(self, message: str) -> None:
         self.notes.append(message)
+
+    def warn(self, message: str) -> None:
+        self.warnings.append(message)
 
 
 def _fm_home(tmp_path: Path, commands: FakeCommands) -> Path:

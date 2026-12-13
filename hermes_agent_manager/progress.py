@@ -13,6 +13,9 @@ class Progress:
     def done(self, message: str) -> None:
         return None
 
+    def warn(self, message: str) -> None:
+        return None
+
     def done_error(self, message: str) -> None:
         return None
 
@@ -33,6 +36,9 @@ class ConsoleProgress(Progress):
 
     def done(self, message: str) -> None:
         self._console.print(f"[green]✓[/green] {message}")
+
+    def warn(self, message: str) -> None:
+        self._console.print(f"[yellow]![/yellow] {message}")
 
     def done_error(self, message: str) -> None:
         self._console.print(f"[red]{message}[/red]")

@@ -1,3 +1,4 @@
+import os
 import shutil
 import tempfile
 from dataclasses import dataclass
@@ -6,7 +7,12 @@ from pathlib import Path
 from hermes_agent_manager.agent_name import AgentName
 from hermes_agent_manager.agent_paths import find_agent_directories, list_agent_directories
 from hermes_agent_manager.archive import extract_archive, write_archive
-from hermes_agent_manager.docker_runner import DockerRunner
+from hermes_agent_manager.dashboard_expose import (
+    clear_expose_marker,
+    is_exposed,
+    write_expose_marker,
+)
+from hermes_agent_manager.docker_runner import IMAGE, DockerRunner
 from hermes_agent_manager.errors import InstallError
 from hermes_agent_manager.fm_site import FmSite
 from hermes_agent_manager.opsai_seed import install_opsai_seed
@@ -28,6 +34,7 @@ class AgentRecord:
     dashboard_user: str = ""
     dashboard_password: str = ""
     dashboard_port: str = ""
+    dashboard_expose: bool = False
 
 
 class AgentControl:
@@ -36,10 +43,14 @@ class AgentControl:
         docker: DockerRunner,
         data_root: Path,
         progress: Progress | None = None,
+        user_id: int | None = None,
+        group_id: int | None = None,
     ) -> None:
         self._docker = docker
         self._data_root = data_root
         self._progress = progress or Progress()
+        self._user_id = os.getuid() if user_id is None else user_id
+        self._group_id = os.getgid() if group_id is None else group_id
 
     def list_agents(self) -> list[AgentRecord]:
         self._docker.ensure_available()
@@ -96,6 +107,39 @@ class AgentControl:
             ),
         )
         return agent
+
+    def update_expose(
+        self,
+        raw_name: str,
+        expose: bool,
+        site_name: str | None = None,
+    ) -> AgentRecord:
+        self._docker.ensure_available()
+        agent = self._load_agent(raw_name, site_name)
+        directory = self._require_directory(agent)
+        current = is_exposed(directory)
+        if current == expose:
+            return self._record_for_agent(agent)
+        previous = current
+        self._progress.run(
+            f"Removing container {agent.container_name}",
+            lambda: self._docker.remove(agent.container_name),
+        )
+        self._set_expose_marker(directory, expose)
+        try:
+            self._recreate_gateway(agent, directory, expose)
+        except InstallError as error:
+            self._set_expose_marker(directory, previous)
+            try:
+                self._recreate_gateway(agent, directory, previous)
+            except InstallError as rollback_error:
+                raise InstallError(
+                    f"Failed to change expose and rollback failed: {rollback_error}"
+                ) from error
+            raise InstallError(
+                f"Failed to change expose; rolled back: {error}"
+            ) from error
+        return self._record_for_agent(agent)
 
     def delete(self, raw_name: str, site_name: str | None = None) -> AgentName:
         self._docker.ensure_available()
@@ -198,6 +242,77 @@ class AgentControl:
             _read_marker(directory / ".dashboard_user"),
             _read_marker(directory / ".dashboard_password"),
             port,
+            is_exposed(directory),
+        )
+
+    def _set_expose_marker(self, directory: Path, expose: bool) -> None:
+        if expose:
+            write_expose_marker(directory)
+        else:
+            clear_expose_marker(directory)
+
+    def _recreate_gateway(
+        self, agent: AgentName, directory: Path, expose: bool
+    ) -> None:
+        site_name = agent.site_name or _read_marker(directory / ".site")
+        if not site_name:
+            raise InstallError(
+                f"Agent {agent.profile_name} has no site. Create it with ham create first."
+            )
+        site = FmSite(site_name)
+        user = _read_marker(directory / ".dashboard_user")
+        password = _read_marker(directory / ".dashboard_password")
+        port_text = _read_marker(directory / ".dashboard_port")
+        if not user or not password or not port_text:
+            raise InstallError(
+                f"Agent {agent.profile_name} is missing dashboard markers."
+            )
+        volume = _read_marker(directory / ".volume")
+        mount = volume if volume else str(directory)
+        gateway = _read_marker(directory / ".gateway_url") or agent.gateway_url
+        self._progress.run(
+            f"Starting container {agent.container_name}",
+            lambda: self._docker.run_gateway(
+                agent.container_name,
+                mount,
+                self._user_id,
+                self._group_id,
+                IMAGE,
+                agent.profile_name,
+                site.name,
+                user,
+                password,
+                int(port_text),
+                gateway,
+                expose,
+            ),
+        )
+        self._progress.run(
+            f"Waiting for {agent.container_name}",
+            lambda: self._docker.wait_until_running(agent.container_name),
+        )
+        self._progress.run(
+            f"Joining network {site.network_name}",
+            lambda: self._docker.connect_network(
+                site.network_name,
+                agent.container_name,
+                agent.hermes_alias,
+            ),
+        )
+        self._progress.run(
+            f"Recording FM site {site.name}",
+            lambda: self._docker.ensure_env(
+                agent.container_name,
+                {
+                    "FM_SITE": site.name,
+                    "FRAPPE_URL": f"http://{site.name}",
+                    "FRAPPE_URL_USER": f"http://{site.name}",
+                    "HERMES_GATEWAY_URL": gateway,
+                    "HERMES_BROWSER_GATEWAY_URL": agent.browser_gateway_url,
+                    "HERMES_DASHBOARD_BASIC_AUTH_USERNAME": user,
+                    "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD": password,
+                },
+            ),
         )
 
     def _pause(self, agent: AgentName, archive: Path) -> None:
