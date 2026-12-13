@@ -1,12 +1,13 @@
 # Progress
 
-Specs: [001](specs/001-install-agent.md), [002](specs/002-agent-commands.md), [003](specs/003-workstation-image.md), [004](specs/004-frappe-agent-data.md), [005](specs/005-fm-bridge.md), [006](specs/006-opsai-remote-gateway.md), [007](specs/007-developer-mode.md), [008](specs/008-opsai-seed.md), [009](specs/009-remote-opsai-seed.md)
+Specs: [001](specs/001-install-agent.md), [002](specs/002-agent-commands.md), [003](specs/003-workstation-image.md), [004](specs/004-frappe-agent-data.md), [005](specs/005-fm-bridge.md), [006](specs/006-opsai-remote-gateway.md), [007](specs/007-developer-mode.md), [008](specs/008-opsai-seed.md), [009](specs/009-remote-opsai-seed.md), [010](specs/010-dashboard-expose-default-profile.md)
 
 | Phase | Status |
 |-------|--------|
 | Spec | Done |
 | Package (`pyproject.toml`, `ham` entry point) | Done |
 | Install (`HA-<name>` container, profile `<name>`, detached gateway) | Done |
+| Dashboard `--expose` / `ham update` + name default profile (no `profile create`) | Planned |
 | Tests (fake Docker runner) | Done |
 | README reconciliation | Done |
 | Install the `ham` command with uv | Done |

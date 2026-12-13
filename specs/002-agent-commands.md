@@ -4,10 +4,11 @@
 
 | Command | Action |
 |---------|--------|
-| `create` | Ensure `ham/hermes-agent:latest`, install container/profile, then seed OpsAi SOUL + erpnext skill (`--seed-ref` optional) |
+| `create` | Ensure `ham/hermes-agent:latest`, install container, name default profile, seed OpsAi (`--seed-ref` optional); optional `--expose` |
+| `update` | Flip dashboard publish with `--expose` / `--no-expose` (recreate container; see [010](010-dashboard-expose-default-profile.md)) |
 | `build-image` | Force-rebuild `ham/hermes-agent:latest` with `--pull` |
-| `list` | FM-style table: Agent, Status (Active/Inactive), FM Site, OpsAi Gateway |
-| `info` | Show one agent in an FM-style Rich table (status, image, volume, gateway URLs, dashboard user, compose group) |
+| `list` | FM-style table: Agent, Status, FM Site, OpsAi Gateway, Expose |
+| `info` | Show one agent in an FM-style Rich table (includes Expose yes/no) |
 | `create` (summary) | After steps, print OpsAi Gateway, Browser Gateway, Username, Password for Desk setup |
 | `start` | `docker start HA-{site-slug}-{agent}` |
 | `stop` | `docker stop HA-{site-slug}-{agent}` |

@@ -44,11 +44,11 @@ docker run -d \
   gateway run
 ```
 
-7. Wait until the container is running, create the profile, join the FM site network as `venus-my-agent`, and record env into `/opt/data/.env`.
+7. Wait until the container is running, name the default profile (display name), join the FM site network as `venus-my-agent`, and record env into `/opt/data/.env`. Optional `--expose` publishes `0.0.0.0:<host-port>:9119` and writes `.dashboard_expose` (see [010](010-dashboard-expose-default-profile.md)).
 
 ```bash
 docker exec --workdir /opt/data -e HERMES_HOME=/opt/data \
-  HA-venus-my-agent hermes profile create my-agent
+  HA-venus-my-agent hermes profile rename default my-agent
 ```
 
 Each long step prints a status line while it runs, then a check mark when it finishes. A failed step prints a cross and the error.
@@ -57,7 +57,7 @@ Each long step prints a status line while it runs, then a check mark when it fin
 flowchart LR
   cli["ham create my-agent --site venus --user alice"] --> ensure["ensure ham/hermes-agent"]
   ensure --> run["container HA-venus-my-agent"]
-  run --> profile["profile my-agent"]
+  run --> profile["rename default display name"]
   profile --> data["frappe-agent/venus.localhost/my-agent"]
 ```
 

@@ -15,7 +15,7 @@ OpsAi Desk **Test** and server-side Hermes clients run **inside** the Frappe con
 ## ham create
 
 1. Dashboard on `0.0.0.0:9119` with basic auth user from `--user` / prompt + generated password.
-2. Publish `127.0.0.1:<host-port>:9119` (`host-port = 9119 + crc32({site-slug}-{agent}) % 100`).
+2. Publish `127.0.0.1:<host-port>:9119` by default (`host-port = 9119 + crc32({site-slug}-{agent}) % 100`). `--expose` uses `0.0.0.0` (see [010](010-dashboard-expose-default-profile.md)).
 3. Label container with compose project `frappe-agents`.
 4. `docker network connect --alias {site-slug}-{agent} <site-network> HA-{site-slug}-{agent}`.
 5. OpsAi URL: `http://{site-slug}-{agent}:9119`. Print browser URL separately.
