@@ -5,10 +5,10 @@ import time
 from collections.abc import Callable
 
 from hermes_agent_manager.commands import CommandRunner, SubprocessCommandRunner
+from hermes_agent_manager.dashboard_expose import publish_host
+from hermes_agent_manager.dashboard_port import COMPOSE_PROJECT, CONTAINER_DASHBOARD_PORT
 from hermes_agent_manager.errors import InstallError
 from hermes_agent_manager.image import build_context
-
-from hermes_agent_manager.dashboard_port import COMPOSE_PROJECT, CONTAINER_DASHBOARD_PORT
 
 IMAGE = "ham/hermes-agent:latest"
 CONTAINER_DATA = "/opt/data"
@@ -186,6 +186,7 @@ class DockerRunner:
         dashboard_password: str,
         host_port: int,
         gateway_url: str,
+        expose: bool = False,
     ) -> None:
         self._check(
             _gateway_arguments(
@@ -200,6 +201,7 @@ class DockerRunner:
                 dashboard_password,
                 host_port,
                 gateway_url,
+                expose,
             )
         )
 
@@ -217,8 +219,8 @@ class DockerRunner:
             self._sleep(1)
         raise InstallError(f"Container {container_name} did not start.")
 
-    def create_profile(self, container_name: str, profile_name: str) -> None:
-        arguments = _profile_arguments(container_name, profile_name)
+    def rename_default_profile(self, container_name: str, display_name: str) -> None:
+        arguments = _rename_default_profile_arguments(container_name, display_name)
         last_error = ""
         for _ in range(self._attempts):
             completed = self._commands.run(arguments)
@@ -290,6 +292,7 @@ def _gateway_arguments(
     dashboard_password: str,
     host_port: int,
     gateway_url: str,
+    expose: bool = False,
 ) -> list[str]:
     return [
         "docker",
@@ -308,7 +311,7 @@ def _gateway_arguments(
         "--add-host",
         f"{site_name}:host-gateway",
         "-p",
-        f"127.0.0.1:{host_port}:{CONTAINER_DASHBOARD_PORT}",
+        f"{publish_host(expose)}:{host_port}:{CONTAINER_DASHBOARD_PORT}",
         "--restart",
         "unless-stopped",
         "-v",
@@ -408,12 +411,15 @@ def _shell_arguments(container_name: str) -> list[str]:
     return _exec_arguments(container_name, interactive=True) + ["bash"]
 
 
-def _profile_arguments(container_name: str, profile_name: str) -> list[str]:
+def _rename_default_profile_arguments(
+    container_name: str, display_name: str
+) -> list[str]:
     return _exec_arguments(container_name) + [
         "hermes",
         "profile",
-        "create",
-        profile_name,
+        "rename",
+        "default",
+        display_name,
     ]
 
 

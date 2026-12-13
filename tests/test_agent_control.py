@@ -128,6 +128,57 @@ def test_seed_rejects_stopped_container(tmp_path: Path) -> None:
         _control(commands, data_root).seed("my-agent")
 
 
+def test_update_expose_recreates_with_all_interfaces(tmp_path: Path) -> None:
+    data_root = tmp_path / "frappe-agent"
+    directory = _mark(data_root, volume="ham-venus-my-agent")
+    commands = FakeCommands()
+    commands.existing.add("HA-venus-my-agent")
+    commands.images.add("ham/hermes-agent:latest")
+    commands.networks.add("fm__venus_localhost__network")
+    port = (directory / ".dashboard_port").read_text().strip()
+
+    record = _control(commands, data_root).update_expose("my-agent", expose=True)
+
+    assert record.dashboard_expose is True
+    assert (directory / ".dashboard_expose").read_text() == "1\n"
+    assert ["docker", "rm", "-f", "HA-venus-my-agent"] in commands.arguments
+    assert any(
+        item[:3] == ["docker", "run", "-d"] and f"0.0.0.0:{port}:9119" in item
+        for item in commands.arguments
+    )
+
+
+def test_update_expose_is_noop_when_unchanged(tmp_path: Path) -> None:
+    data_root = tmp_path / "frappe-agent"
+    _mark(data_root)
+    commands = FakeCommands()
+    commands.existing.add("HA-venus-my-agent")
+
+    _control(commands, data_root).update_expose("my-agent", expose=False)
+
+    assert ["docker", "rm", "-f", "HA-venus-my-agent"] not in commands.arguments
+
+
+def test_update_expose_rolls_back_when_recreate_fails(tmp_path: Path) -> None:
+    data_root = tmp_path / "frappe-agent"
+    directory = _mark(data_root, volume="ham-venus-my-agent")
+    commands = FakeCommands()
+    commands.existing.add("HA-venus-my-agent")
+    commands.images.add("ham/hermes-agent:latest")
+    commands.networks.add("fm__venus_localhost__network")
+    commands.failures["run"] = "port busy"
+    port = (directory / ".dashboard_port").read_text().strip()
+
+    with pytest.raises(InstallError, match="rolled back"):
+        _control(commands, data_root).update_expose("my-agent", expose=True)
+
+    assert not (directory / ".dashboard_expose").exists()
+    runs = [item for item in commands.arguments if item[:3] == ["docker", "run", "-d"]]
+    assert len(runs) == 2
+    assert f"0.0.0.0:{port}:9119" in runs[0]
+    assert f"127.0.0.1:{port}:9119" in runs[1]
+
+
 def test_delete_removes_container_volume_and_data_directory(tmp_path: Path) -> None:
     data_root = tmp_path / "frappe-agent"
     directory = _mark(data_root, volume="ham-venus-my-agent")
@@ -195,6 +246,10 @@ def _mark(
     (directory / ".site").write_text(f"{site}\n")
     slug = site.removesuffix(".localhost").replace(".", "-")
     (directory / ".gateway_url").write_text(f"http://{slug}-my-agent:9119\n")
+    port = 9119 + (__import__("zlib").crc32(f"{slug}-my-agent".encode()) & 0xFFFFFFFF) % 100
+    (directory / ".dashboard_port").write_text(f"{port}\n")
+    (directory / ".dashboard_user").write_text("alice\n")
+    (directory / ".dashboard_password").write_text("secret\n")
     if volume:
         (directory / ".volume").write_text(f"{volume}\n")
     return directory
@@ -209,8 +264,10 @@ def _control(
         commands,
         available=lambda: True,
         attached=_record(attached),
+        sleep=lambda _seconds: None,
+        attempts=1,
     )
-    return AgentControl(docker, data_root)
+    return AgentControl(docker, data_root, user_id=1000, group_id=1000)
 
 
 def _record(attached: list[list[str]] | None):

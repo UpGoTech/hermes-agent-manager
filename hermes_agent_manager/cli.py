@@ -99,6 +99,11 @@ def create(
         help="Hermes dashboard / OpsAi username (prompted when omitted on a TTY)",
     ),
     seed_ref: str | None = _SEED_REF_OPTION,
+    expose: bool = typer.Option(
+        False,
+        "--expose",
+        help="Publish dashboard on 0.0.0.0 (all interfaces)",
+    ),
 ) -> None:
     """Install an agent container linked to an FM site."""
     progress = ConsoleProgress()
@@ -108,6 +113,7 @@ def create(
             site,
             user,
             seed_ref=seed_ref,
+            expose=expose,
         )
     except InstallError as error:
         _fail(progress, error)
@@ -150,6 +156,31 @@ def info(
         lambda progress: controller_factory(progress).describe(agent_name, site)
     )
     print_agent_info(record)
+
+
+@app.command()
+def update(
+    agent_name: str = typer.Argument(help="Hermes profile name"),
+    site: str | None = _SITE_OPTION,
+    expose: bool | None = typer.Option(
+        None,
+        "--expose/--no-expose",
+        help="Publish dashboard on 0.0.0.0 or bind to 127.0.0.1 only",
+    ),
+) -> None:
+    """Change dashboard host publish (recreates the container when needed)."""
+    if expose is None:
+        ConsoleProgress().done_error(
+            "Pass --expose or --no-expose, e.g. ham update <agent> --expose"
+        )
+        raise typer.Exit(code=1)
+    record = _call(
+        lambda progress: controller_factory(progress).update_expose(
+            agent_name, expose, site
+        )
+    )
+    state = "exposed" if record.dashboard_expose else "localhost-only"
+    ConsoleProgress().done(f"Updated {record.container_name} ({state}).")
 
 
 @app.command()

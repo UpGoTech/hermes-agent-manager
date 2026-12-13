@@ -17,12 +17,14 @@ def print_agent_list(records: list[AgentRecord], console: Console | None = None)
     table.add_column("Status")
     table.add_column("FM Site")
     table.add_column("OpsAi Gateway")
+    table.add_column("Expose")
     for record in records:
         table.add_row(
             record.profile_name,
             list_status(record.status),
             record.fm_site or "N/A",
             record.gateway_url or "N/A",
+            "yes" if record.dashboard_expose else "no",
         )
     out.print(table)
 
@@ -83,6 +85,7 @@ def info_rows(record: AgentRecord) -> list[tuple[str, str]]:
         ("Dashboard User", record.dashboard_user or "N/A"),
         ("Password", record.dashboard_password or "N/A"),
         ("Host Port", record.dashboard_port or "N/A"),
+        ("Expose", "yes" if record.dashboard_expose else "no"),
         ("Data", str(record.data_directory)),
         ("Compose Group", "frappe-agents"),
     ]

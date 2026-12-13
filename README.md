@@ -2,7 +2,7 @@
 
 Command-line tool for installing and managing Hermes agents linked to Frappe Manager sites.
 
-Pass the agent name as a CLI argument. That name becomes the Hermes profile. The container is `HA-{site-without-.localhost}-{agent-name}`. Many agents may share one FM site. Containers are labeled under the Docker Compose project `frappe-agents`.
+Pass the agent name as a CLI argument. That name becomes the Hermes default-profile display name (canonical id stays `default`). The container is `HA-{site-without-.localhost}-{agent-name}`. Many agents may share one FM site. Containers are labeled under the Docker Compose project `frappe-agents`.
 
 Supported hosts: **macOS**, **Linux**, and **WSL** (run inside the Linux environment, not native Windows Python).
 
@@ -49,10 +49,11 @@ ham build-image
 ## Usage
 
 ```bash
-ham create <agent-name> --site <fm-site> --user <dashboard-user>
+ham create <agent-name> --site <fm-site> --user <dashboard-user> [--expose]
+ham update <agent-name> --expose|--no-expose [--site <fm-site>]
 ```
 
-Omit `--site` / `--user` on an interactive TTY to pick the site and enter the dashboard username.
+Omit `--site` / `--user` on an interactive TTY to pick the site and enter the dashboard username. `--expose` publishes the dashboard on `0.0.0.0` (all interfaces); default is `127.0.0.1` only.
 
 ### Example
 
@@ -66,8 +67,8 @@ This will:
 2. Ensure `ham/hermes-agent:latest` exists
 3. Create `~/frappe/frappe-agent/venus.localhost/stm/` (markers + Hermes home)
 4. Start `HA-venus-stm` with that directory bind-mounted at `/opt/data`
-5. Create Hermes profile `stm`
-6. Seed OpsAi `SOUL.md` and `erpnext` skill into `/opt/data` (latest `opsai-seed-v*` tag, or packaged fallback); fill missing `.env` keys from HAM defaults
+5. Name the default Hermes profile display name `stm` (does not create a second profile)
+6. Seed OpsAi `SOUL.md` and `erpnext` skill into `/opt/data` (latest `opsai-seed-v*` tag); fill missing `.env` keys from HAM defaults
 7. Join site network as `venus-stm` and print OpsAi credentials
 
 ### OpsAi Settings (Desk Test)
@@ -86,7 +87,8 @@ Browser gateway `http://127.0.0.1:<port>` is for local browsers only.
 | Setting        | Value                                      |
 |----------------|--------------------------------------------|
 | Container name | `HA-{site-slug}-{agent-name}`              |
-| Profile name   | CLI argument (`<agent-name>`)              |
+| Profile name   | CLI argument (default-profile display name)|
+| Dashboard bind | `127.0.0.1` unless `--expose` (`0.0.0.0`)  |
 | Data directory | `~/frappe/frappe-agent/<site>/<agent>/`    |
 | Compose group  | `frappe-agents`                            |
 | FM site        | `--site` / interactive pick                |
@@ -100,9 +102,10 @@ Browser gateway `http://127.0.0.1:<port>` is for local browsers only.
 
 | Command | Action |
 |---------|--------|
-| `ham create <agent-name> --site <fm-site> --user <name>` | Install agent linked to an FM site |
+| `ham create <agent-name> --site <fm-site> --user <name> [--expose]` | Install agent linked to an FM site |
+| `ham update <agent-name> --expose` / `--no-expose` | Flip dashboard publish (recreates container) |
 | `ham build-image` | Rebuild `ham/hermes-agent:latest` with `--pull` |
-| `ham list` | List agents and container status |
+| `ham list` | List agents, status, and Expose |
 | `ham info <agent-name>` | Show agent details (FM-style table) |
 | `ham start <agent-name>` | Start the container |
 | `ham stop <agent-name>` | Stop the container |
