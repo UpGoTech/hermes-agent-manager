@@ -35,7 +35,7 @@ Requires Python 3.11 or newer, [uv](https://docs.astral.sh/uv/), Docker, and at 
 From the released tag (anyone):
 
 ```bash
-uv tool install git+https://github.com/UpGoTech/hermes-agent-manager@v1.0.2
+uv tool install git+https://github.com/UpGoTech/hermes-agent-manager@v1.0.3
 ham build-image
 ```
 
