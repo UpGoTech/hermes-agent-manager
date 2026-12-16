@@ -23,8 +23,9 @@ Appended to `/opt/data/.env` only when the key is missing:
 ## Behavior
 
 1. `ham create` / `ham seed` fetch the seed pack from GitHub (`opsai-seed-v*`), then copy into the running container.
-2. Overwrites existing SOUL / erpnext skill files. No backup (operator can `ham backup` first).
-3. Never overwrites an existing `.env` key.
+2. After copy, chown `/opt/data/skills` and `/opt/data/SOUL.md` to the host operator uid/gid so Linux bind-mount delete can remove them. See [011](011-linux-delete-seed-ownership.md).
+3. Overwrites existing SOUL / erpnext skill files. No backup (operator can `ham backup` first).
+4. Never overwrites an existing `.env` key.
 
 ## Out of scope
 

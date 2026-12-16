@@ -1,6 +1,6 @@
 # Progress
 
-Specs: [001](specs/001-install-agent.md), [002](specs/002-agent-commands.md), [003](specs/003-workstation-image.md), [004](specs/004-frappe-agent-data.md), [005](specs/005-fm-bridge.md), [006](specs/006-opsai-remote-gateway.md), [007](specs/007-developer-mode.md), [008](specs/008-opsai-seed.md), [009](specs/009-remote-opsai-seed.md), [010](specs/010-dashboard-expose-default-profile.md)
+Specs: [001](specs/001-install-agent.md), [002](specs/002-agent-commands.md), [003](specs/003-workstation-image.md), [004](specs/004-frappe-agent-data.md), [005](specs/005-fm-bridge.md), [006](specs/006-opsai-remote-gateway.md), [007](specs/007-developer-mode.md), [008](specs/008-opsai-seed.md), [009](specs/009-remote-opsai-seed.md), [010](specs/010-dashboard-expose-default-profile.md), [011](specs/011-linux-delete-seed-ownership.md)
 
 | Phase | Status |
 |-------|--------|
@@ -25,3 +25,4 @@ Specs: [001](specs/001-install-agent.md), [002](specs/002-agent-commands.md), [0
 | Developer mode (`--developer`, site workspace + bench sidecar) | Planned |
 | OpsAi seed on create (`SOUL` + erpnext skill) + `ham seed` | Done (beta) |
 | Remote OpsAi seed via `opsai-seed-v*` tags (same repo) | Done (beta) |
+| Linux `ham delete` after root-owned OpsAi seed files | Done |

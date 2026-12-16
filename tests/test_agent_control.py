@@ -195,6 +195,45 @@ def test_delete_removes_container_volume_and_data_directory(tmp_path: Path) -> N
     assert not site_directory.exists()
 
 
+def test_delete_reclaims_directory_after_permission_error(tmp_path: Path) -> None:
+    data_root = tmp_path / "frappe-agent"
+    directory = _mark(data_root)
+    skills = directory / "skills" / "erpnext"
+    skills.mkdir(parents=True)
+    (skills / "SKILL.md").write_text("erpnext\n")
+    (directory / "skills").chmod(0)
+    commands = FakeCommands()
+    control = _control(commands, data_root)
+    original = control._docker.chown_host_tree
+
+    def reclaim(host_directory: str, user_id: int, group_id: int) -> None:
+        original(host_directory, user_id, group_id)
+        (Path(host_directory) / "skills").chmod(0o755)
+
+    control._docker.chown_host_tree = reclaim  # type: ignore[method-assign]
+
+    try:
+        control.delete("my-agent")
+    finally:
+        leftover = directory / "skills"
+        if leftover.exists():
+            leftover.chmod(0o755)
+
+    assert [
+        "docker",
+        "run",
+        "--rm",
+        "-v",
+        f"{directory.resolve()}:/ham-data",
+        "alpine:3.20",
+        "chown",
+        "-R",
+        "1000:1000",
+        "/ham-data",
+    ] in commands.arguments
+    assert not directory.exists()
+
+
 def test_delete_rejects_an_unknown_agent(tmp_path: Path) -> None:
     with pytest.raises(InstallError, match="does not exist"):
         _control(FakeCommands(), tmp_path).delete("my-agent")

@@ -179,6 +179,8 @@ class AgentInstaller:
                     "FRAPPE_URL_USER": f"http://{site.name}",
                 },
                 seed_ref=seed_ref,
+                user_id=self._user_id,
+                group_id=self._group_id,
             ),
         )
         self._progress.run(

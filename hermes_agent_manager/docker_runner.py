@@ -205,6 +205,9 @@ class DockerRunner:
             )
         )
 
+    def chown_host_tree(self, host_directory: str, user_id: int, group_id: int) -> None:
+        self._check(_chown_host_tree_arguments(host_directory, user_id, group_id))
+
     def export_volume(self, volume_name: str, host_directory: str, profile_name: str) -> None:
         self._check(_export_volume_arguments(volume_name, host_directory, profile_name))
 
@@ -356,6 +359,23 @@ def _frappe_exec_arguments(container_name: str, command: list[str]) -> list[str]
         "/workspace/frappe-bench",
         container_name,
         *command,
+    ]
+
+
+def _chown_host_tree_arguments(
+    host_directory: str, user_id: int, group_id: int
+) -> list[str]:
+    return [
+        "docker",
+        "run",
+        "--rm",
+        "-v",
+        f"{host_directory}:/ham-data",
+        ARCHIVE_IMAGE,
+        "chown",
+        "-R",
+        f"{user_id}:{group_id}",
+        "/ham-data",
     ]
 
 
