@@ -65,6 +65,18 @@ def test_install_builds_missing_image_then_runs_gateway(tmp_path: Path, monkeypa
     assert (marker / ".dashboard_port").read_text() == f"{port}\n"
     assert (marker / ".volume").read_text() == "ham-venus-my-agent\n"
     assert any(item[:2] == ["docker", "cp"] and "SOUL.md" in item[2] for item in commands.arguments)
+    assert [
+        "docker",
+        "exec",
+        "--user",
+        "root",
+        "HA-venus-my-agent",
+        "chown",
+        "-R",
+        "1000:1000",
+        "/opt/data/skills",
+        "/opt/data/SOUL.md",
+    ] in commands.arguments
 
 
 def test_install_bind_mounts_on_linux(tmp_path: Path, monkeypatch) -> None:

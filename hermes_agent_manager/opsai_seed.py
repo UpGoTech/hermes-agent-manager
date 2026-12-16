@@ -86,6 +86,8 @@ def install_opsai_seed(
     cache_dir: Path | None = None,
     open_url: _OpenUrl | None = None,
     seed_root: Path | None = None,
+    user_id: int | None = None,
+    group_id: int | None = None,
 ) -> None:
     root = seed_root or resolve_seed_root(
         seed_ref,
@@ -106,7 +108,28 @@ def install_opsai_seed(
         container_name,
         ["chmod", "+x", f"{CONTAINER_DATA}/skills/erpnext/scripts/frappe.py"],
     )
+    _chown_seed_files(docker, container_name, user_id, group_id)
     docker.ensure_env(container_name, {**default_env_values(), **(env or {})})
+
+
+def _chown_seed_files(
+    docker: DockerRunner,
+    container_name: str,
+    user_id: int | None,
+    group_id: int | None,
+) -> None:
+    owner = os.getuid() if user_id is None else user_id
+    group = os.getgid() if group_id is None else group_id
+    docker.exec_as_root(
+        container_name,
+        [
+            "chown",
+            "-R",
+            f"{owner}:{group}",
+            f"{CONTAINER_DATA}/skills",
+            f"{CONTAINER_DATA}/SOUL.md",
+        ],
+    )
 
 
 def _fetch_seed_tree(

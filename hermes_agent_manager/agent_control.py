@@ -104,6 +104,8 @@ class AgentControl:
                 self._docker,
                 agent.container_name,
                 seed_ref=seed_ref,
+                user_id=self._user_id,
+                group_id=self._group_id,
             ),
         )
         return agent
@@ -156,7 +158,10 @@ class AgentControl:
                 f"Removing volume {volume}",
                 lambda: self._docker.remove_volume(volume),
             )
-        self._progress.run(f"Removing {directory}", lambda: _remove_directory(directory))
+        self._progress.run(
+            f"Removing {directory}",
+            lambda: self._remove_data_directory(directory),
+        )
         _remove_empty_parent(directory.parent)
         return agent
 
@@ -373,8 +378,7 @@ class AgentControl:
                 extract_archive(archive, root, agent.profile_name)
                 self._docker.import_volume(volume, str(root), agent.profile_name)
             return
-        if directory.exists():
-            shutil.rmtree(directory)
+        self._remove_data_directory(directory)
         directory.parent.mkdir(parents=True, exist_ok=True)
         extract_archive(archive, directory.parent, agent.profile_name)
 
@@ -412,6 +416,29 @@ class AgentControl:
         if matches:
             return matches[0]
         return (self._data_root / agent.profile_name).resolve()
+
+    def _remove_data_directory(self, directory: Path) -> None:
+        try:
+            _remove_directory(directory)
+        except PermissionError:
+            self._reclaim_directory(directory)
+            _remove_or_fail(directory)
+        except OSError as error:
+            raise InstallError(f"Could not remove {directory}: {error}") from error
+
+    def _reclaim_directory(self, directory: Path) -> None:
+        self._docker.chown_host_tree(
+            str(directory),
+            self._user_id,
+            self._group_id,
+        )
+
+
+def _remove_or_fail(directory: Path) -> None:
+    try:
+        _remove_directory(directory)
+    except OSError as error:
+        raise InstallError(f"Could not remove {directory}: {error}") from error
 
 
 def _remove_directory(directory: Path) -> None:

@@ -15,7 +15,7 @@
 | `restart` | `docker restart HA-{site-slug}-{agent}` |
 | `shell` | `docker exec -it --user hermes` at `/opt/data`; prompt is `hermes@<agent-name>.localhost` |
 | `seed` | Copy OpsAi `SOUL.md` and `erpnext` skill into a running agent (`/opt/data`); optional `--seed-ref` (see [009](009-remote-opsai-seed.md)) |
-| `delete` | Remove container and `~/frappe/frappe-agent/<site>/<agent>/` |
+| `delete` | Remove container and `~/frappe/frappe-agent/<site>/<agent>/`. If host `rmtree` hits `PermissionError` (root-owned seed files), chown the tree via Alpine and retry |
 | `backup` | Write a gzip archive of the data directory. Stop a running container first, then start it again |
 | `restore` | Replace the data directory from an archive. Stop a running container first, then start it again |
 

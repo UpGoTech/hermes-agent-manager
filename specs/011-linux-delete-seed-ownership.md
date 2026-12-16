@@ -20,6 +20,10 @@ The container is already gone when that happens, so a retry still fails.
 2. `ham delete` and host restore `rmtree`: on `PermissionError`, chown the data directory via a short-lived Alpine container, then retry.
 3. Surface remaining removal failures as `InstallError` (no raw traceback).
 
+## Status
+
+Implemented: seed chowns skills + SOUL.md; delete/restore reclaim on `PermissionError`.
+
 ## Out of scope
 
 - Changing Hermes image boot chown
